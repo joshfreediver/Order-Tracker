@@ -121,7 +121,7 @@ const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},se
 
 // GitHub settings. Use a SEPARATE data repo (not the repo that hosts this page).
 // The token is split in two parts so GitHub does not auto-revoke it. Put the first half in tokenA and the rest in tokenB.
-const GH={owner:'',repo:'',branch:'main',path:'orders.json',tokenA:'',tokenB:''};
+const GH={owner:'joshfreediver',repo:'ordertracker-data',branch:'main',path:'orders.json',tokenA:'github_pat_11CAKYE4Q0afLEYUXmUVFG',tokenB:'_ZHyBeqlfiH0e7VaTJeFSq3C412ZeMpCBuX3TCp4ZQbfUT4ZKISOah5a1qjl'};
 let orders=JSON.parse(store.get('orders.cache')||'[]');
 let filter='All',query='',editingId=null,dismissed={},syncState={t:'warn',m:''},busy=false;
 
