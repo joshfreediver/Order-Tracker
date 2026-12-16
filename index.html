@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Orders</title>
+<style>
+:root{--surface:#FAF7F0;--surface2:#F1EAE0;--ink:#1D1B18;--muted:#6F6A61;--line:#E5DDCF;--primary:#173F2E;--red:#B91C1C}
+*{box-sizing:border-box}
+body{margin:0;background:var(--surface);color:var(--ink);font:15px/1.5 "Public Sans",system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}button:disabled{opacity:.55;cursor:not-allowed}
+.wrap{max-width:1120px;margin:0 auto;padding:16px}
+header{background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+h1{font:600 clamp(2rem,5vw,3rem)/1.05 Georgia,serif;margin:4px 0 0}
+.muted{color:var(--muted)}.sm{font-size:13px}.xs{font-size:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.between{justify-content:space-between}
+.btn{border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;font-weight:700;font-size:13px}
+.btn.pri{background:var(--primary);color:#fff;border-color:var(--primary)}
+.btn.danger{background:#FEF2F2;color:var(--red);border-color:#FEF2F2}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 12px;font-size:12px;font-weight:700}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chip.hot{background:#FFF7ED;color:#9A3412;border:2px solid #F97316}
+.chip.hot.on{background:#DC2626;color:#fff;border-color:#DC2626}
+input[type=search],input[type=text],input[type=url],input[type=date],input[type=password],textarea,select{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff}
+input:focus,textarea:focus,select:focus,button:focus-visible{outline:2px solid var(--primary);outline-offset:1px}
+.grid{display:grid;gap:16px}
+@media(min-width:768px){.grid{grid-template-columns:1fr 1fr}}
+.card{background:#fff;border:1px solid var(--line);border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:12px}
+.card.today{border:4px solid #EA580C;background:#FFF7ED}
+.card.tmrw{border-color:#F59E0B}
+.pill{border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;white-space:nowrap}
+.tag{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 12px;font-size:12px;font-weight:600}
+.steps{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.steps i{display:block;height:6px;border-radius:99px;background:var(--line)}
+.steps i.on{background:var(--primary)}
+.steps p{margin:6px 0 0;font-size:10px;font-weight:700;text-align:center;line-height:1.2;color:var(--muted)}
+.steps p.on{color:var(--ink)}
+.eta{background:#FEF3C7;color:#92400E;border-radius:12px;padding:10px 14px;font-weight:700}
+.banner{background:linear-gradient(90deg,#DC2626,#EA580C);color:#fff;padding:12px 16px;border-bottom:4px solid #FDE68A}
+.badge-today{background:linear-gradient(90deg,#DC2626,#EA580C);color:#fff;border-radius:12px;padding:12px 16px;font-weight:800}
+.foot{border-top:1px solid var(--line);padding-top:12px;margin-top:auto}
+dialog{border:0;border-radius:22px;padding:22px;width:min(620px,94vw);max-height:92vh;box-shadow:0 25px 50px -12px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+label{display:grid;gap:5px;font-weight:600;font-size:14px}
+label.inline{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+label.inline input{width:20px;height:20px;accent-color:var(--primary)}
+form{display:grid;gap:14px;margin-top:14px}
+.two{display:grid;gap:14px}
+@media(min-width:560px){.two{grid-template-columns:1fr 1fr}}
+.sync{border-radius:12px;padding:10px 14px;font-size:13px;font-weight:600;margin-bottom:16px;background:#fff;border:1px solid var(--line)}
+.sync.ok{background:#DCFCE7;color:#166534;border-color:#DCFCE7}
+.sync.warn{background:#FEF3C7;color:#92400E;border-color:#FEF3C7}
+.sync.err{background:#FEF2F2;color:var(--red);border-color:#FEF2F2}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(17,17,17,.92);color:#fff;border-radius:10px;padding:10px 16px;font-size:14px;display:none;z-index:99;max-width:90vw}
+.chip.hot{background:#fff;color:var(--c);border:2px solid var(--c)}
+.chip.hot.on{background:var(--c);color:#fff;border-color:var(--c)}
+.card.ofd{border:5px solid #DC2626;background:#FEF2F2}
+.card.today{border:5px solid #EA580C;background:#FFF7ED}
+.card.tmrw{border:5px solid #F59E0B;background:#FFFBEB}
+.big{border-radius:12px;padding:12px 16px;font-weight:900;font-size:clamp(1.15rem,4vw,1.5rem);line-height:1.15}
+.big small{display:block;margin-top:4px;font-size:.75em;font-weight:800}
+.b-ofd{background:#DC2626;color:#fff}.b-today{background:linear-gradient(90deg,#DC2626,#EA580C);color:#fff}.b-tmrw{background:#F59E0B;color:#1D1B18}
+.alert{padding:12px 0;border-bottom:4px solid #FDE68A}
+.alert .at{font-size:clamp(1.15rem,4vw,1.7rem);font-weight:900;line-height:1.1}
+.alert .as{font-weight:700;font-size:14px;margin-top:2px;overflow-wrap:anywhere}
+.alert.ofd{background:#DC2626;color:#fff}.alert.today{background:#EA580C;color:#fff}.alert.tmrw{background:#F59E0B;color:#1D1B18}
+.alert .btn{color:#1D1B18}.alert .btn.ghost{background:transparent;border-color:currentColor;color:inherit}
+.itemrow{display:flex;gap:8px;margin-bottom:8px}.itemrow .btn{flex:none}
+@media(prefers-reduced-motion:no-preference){
+.card.ofd,.card.today{animation:pr 1.4s ease-in-out infinite}.card.tmrw{animation:pa 1.8s ease-in-out infinite}
+.alert.ofd .at,.alert.today .at{animation:blink 1.2s ease-in-out infinite}}
+@keyframes pr{50%{box-shadow:0 0 0 10px rgba(220,38,38,.35)}}
+@keyframes pa{50%{box-shadow:0 0 0 10px rgba(245,158,11,.45)}}
+@keyframes blink{50%{opacity:.65}}
+</style>
+</head>
+<body>
+<div id="bannerBox"></div>
+<header><div class="wrap">
+  <div class="row between" style="align-items:flex-end">
+    <div><div class="xs" style="font-weight:700;color:var(--primary)">Order desk</div><h1>My Orders</h1><div class="sm muted" id="counts"></div></div>
+    <div class="row"><button class="btn pri" data-act="add">+ Add order</button></div>
+  </div>
+  <div class="row" style="margin-top:14px"><input type="search" id="q" placeholder="Search order number or item" style="flex:1;min-width:200px;border-radius:999px"><div class="row" id="chips"></div></div>
+</div></header>
+<main class="wrap">
+  <div class="sync" id="sync"></div>
+  <div class="grid" id="list"></div>
+</main>
+
+<dialog id="orderDlg"><h2 style="margin:0;font:600 24px Georgia,serif" id="orderTitle">Add order</h2>
+<p class="sm muted" style="margin:4px 0 0">Dates use New York time.</p>
+<form id="orderForm">
+  <div class="two"><label>Order date<input type="date" name="orderDate"></label><label>Order number<input type="text" name="orderNumber" placeholder="e.g. ORD-12345"></label></div>
+  <div><div class="sm" style="font-weight:600;margin-bottom:6px">Items in this order</div><div id="itemRows"></div><button type="button" class="btn" data-act="addItem">+ Add another item</button></div>
+  <label>Order page link<input type="url" name="orderLink" placeholder="https://"></label>
+  <label>Tracking link<input type="url" name="trackingLink" placeholder="https://"></label>
+  <label>Delivery ETA<input type="date" name="deliveryEta"></label>
+  <label class="inline"><input type="checkbox" name="inTransit"> In transit</label>
+  <label class="inline"><input type="checkbox" name="outForDelivery"> Out for delivery</label>
+  <label class="inline"><input type="checkbox" name="delivered"> Delivered</label>
+  <label class="inline"><input type="checkbox" name="claimed"> Claimed</label>
+  <p class="sm muted" style="margin:0">Status updates by itself: tracking link = Shipped, in transit = In Transit, ETA date = ETA Available, out for delivery = Out for Delivery, delivered = Delivered.</p>
+  <div class="sync err" id="formErr" style="display:none;margin:0"></div>
+  <div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-close>Cancel</button><button class="btn pri" id="saveBtn">Save order</button></div>
+</form></dialog>
+
+<dialog id="confirmDlg"><h2 style="margin:0;font:600 20px Georgia,serif" id="cTitle"></h2><p class="muted" id="cText"></p>
+<div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn pri" id="cOk">Confirm</button></div></dialog>
+<div id="toast" role="status"></div>
+
+<script>
+const STAGES=['Confirmed','Shipped','In Transit','ETA Available','Out for Delivery','Delivered'];
+const COLORS={Confirmed:['#DBEAFE','#1D4ED8'],Shipped:['#EDE9FE','#6D28D9'],'In Transit':['#CCFBF1','#0F766E'],'ETA Available':['#FEF3C7','#92400E'],'Out for Delivery':['#FEE2E2','#B91C1C'],Delivered:['#DCFCE7','#166534']};
+const FILTERS=['All','Out for Delivery','Arriving Today','Arriving Tomorrow','Confirmed','Shipped','In Transit','ETA Available','Delivered','Unclaimed'];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+
+const API_URL=''; // Paste your Cloudflare Worker URL between the quotes, e.g. 'https://order-tracker.yourname.workers.dev'
+let orders=JSON.parse(store.get('orders.cache')||'[]');
+let filter='All',query='',editingId=null,dismissed={},syncState={t:'warn',m:''},busy=false;
+
+const hasApi=()=>!!API_URL;
+const cache=()=>store.set('orders.cache',JSON.stringify(orders));
+const TZ='America/New_York';
+const pad=n=>String(n).padStart(2,'0');
+const nyToday=()=>new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+const dayStr=(off=0)=>{const[y,m,d]=nyToday().split('-').map(Number);const t=new Date(Date.UTC(y,m-1,d+off));return t.getUTCFullYear()+'-'+pad(t.getUTCMonth()+1)+'-'+pad(t.getUTCDate())};
+const fmt=d=>d?new Date(d+'T12:00:00Z').toLocaleDateString('en-US',{timeZone:'UTC',month:'long',day:'2-digit',year:'numeric'}):'Not set';
+const nyTime=()=>new Date().toLocaleTimeString('en-US',{timeZone:TZ,timeZoneName:'short'});
+const uid=()=>crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(16).slice(2);
+const itemsOf=o=>(Array.isArray(o.items)?o.items:String(o.items||'').split(',')).map(x=>String(x).trim()).filter(Boolean);
+const safeUrl=u=>/^https?:\/\//i.test(u||'')?u:'';
+function status(o){return o.delivered?'Delivered':o.outForDelivery?'Out for Delivery':o.deliveryEta?'ETA Available':o.inTransit?'In Transit':o.trackingLink?'Shipped':'Confirmed'}
+const arriving=(o,d)=>o.deliveryEta===d&&!o.delivered&&!o.claimed;
+const isOFD=o=>!!o.outForDelivery&&!o.delivered&&!o.claimed;
+
+/* ---------- Shared storage (Cloudflare Worker + GitHub) ---------- */
+function applyOp(list,op){return op.op==='delete'?list.filter(x=>x.id!==op.id):list.some(x=>x.id===op.order.id)?list.map(x=>x.id===op.order.id?op.order:x):[op.order,...list]}
+async function call(method,body){
+  const pc=store.get('orders.pass');
+  const r=await fetch(API_URL,{method,headers:{'Content-Type':'application/json',...(pc?{'X-Passcode':pc}:{})},body:body?JSON.stringify(body):undefined,cache:'no-store'});
+  const j=await r.json().catch(()=>({}));
+  if(r.status===401){const e=new Error(j.error||'Passcode needed');e.auth=true;throw e}
+  if(!r.ok)throw new Error(j.error||'Request failed ('+r.status+')');
+  return j;
+}
+async function commit(op){
+  setBusy(true);
+  try{
+    if(!hasApi()){orders=applyOp(orders,op);cache();setSync('warn','Saved on this device only. Add your Worker URL to share orders with everyone.');return}
+    let j;
+    try{j=await call('POST',op)}
+    catch(e){
+      if(!e.auth)throw e;
+      const p=prompt('Enter the edit passcode');
+      if(!p)throw new Error('Passcode needed');
+      store.set('orders.pass',p);
+      try{j=await call('POST',op)}catch(e2){if(e2.auth)store.del('orders.pass');throw e2}
+    }
+    orders=j.orders;cache();setSync('ok','Synced at '+nyTime());
+  }finally{setBusy(false)}
+}
+async function refresh(){
+  if(!hasApi()){setSync('warn','Saved on this device only. Add your Worker URL to share orders with everyone.');render();return}
+  try{
+    const j=await call('GET');
+    if(!j.exists&&orders.length){try{const k=await call('POST',{op:'import',orders});orders=k.orders}catch(e){orders=j.orders}}
+    else orders=j.orders;
+    cache();setSync('ok','Latest orders as of '+nyTime());
+  }catch(e){setSync('err','Could not load orders: '+e.message+'. Showing the last copy saved on this device.')}
+}
+function setSync(t,m){syncState={t,m};const el=$('#sync');el.className='sync '+t;el.textContent=m;render()}
+function setBusy(b){busy=b;document.querySelectorAll('button').forEach(x=>{x.disabled=b})}
+
+/* ---------- Render ---------- */
+function render(){
+  const t0=dayStr(0),t1=dayStr(1);
+  const ofd=orders.filter(isOFD),today=orders.filter(o=>arriving(o,t0)&&!isOFD(o)),tmrw=orders.filter(o=>arriving(o,t1)&&!isOFD(o));
+  $('#counts').innerHTML=`<strong style="color:var(--ink)">${orders.filter(o=>!o.claimed).length} active</strong> · ${orders.filter(o=>o.delivered).length} delivered · ${orders.filter(o=>o.claimed).length} claimed · New York date: ${fmt(t0)}`;
+  const label=o=>esc(o.orderNumber||itemsOf(o)[0]||'Order');
+  const alertBox=(k,title,list,f)=>list.length&&!dismissed[k]?`<div class="alert ${k}" role="alert"><div class="wrap row between"><div><div class="at">${title}: ${list.length} order${list.length>1?'s':''}</div><div class="as">${list.map(label).join(', ')}</div></div><div class="row"><button class="btn" data-filter="${f}">View orders</button><button class="btn ghost" data-act="dismiss" data-k="${k}">Dismiss</button></div></div></div>`:'';
+  $('#bannerBox').innerHTML=alertBox('ofd','🚚 OUT FOR DELIVERY',ofd,'Out for Delivery')+alertBox('today','📦 ARRIVING TODAY',today,'Arriving Today')+alertBox('tmrw','⏰ ARRIVING TOMORROW',tmrw,'Arriving Tomorrow');
+  const hot={'Out for Delivery':[ofd.length,'#DC2626'],'Arriving Today':[today.length,'#EA580C'],'Arriving Tomorrow':[tmrw.length,'#B45309']};
+  $('#chips').innerHTML=FILTERS.map(f=>{const h=hot[f],n=h?h[0]:0;return`<button class="chip${filter===f?' on':''}${n?' hot':''}"${n?` style="--c:${h[1]}"`:''} data-filter="${f}" aria-pressed="${filter===f}">${f}${n?` (${n})`:''}</button>`}).join('');
+  const rank=o=>isOFD(o)?0:arriving(o,t0)?1:arriving(o,t1)?2:3;
+  const q=query.trim().toLowerCase();
+  const rows=orders.filter(o=>{
+    const f=filter==='All'||(filter==='Unclaimed'?!o.claimed:filter==='Arriving Today'?arriving(o,t0)&&!isOFD(o):filter==='Arriving Tomorrow'?arriving(o,t1)&&!isOFD(o):status(o)===filter);
+    return f&&(!q||String(o.orderNumber).toLowerCase().includes(q)||itemsOf(o).join(' ').toLowerCase().includes(q));
+  }).sort((a,b)=>rank(a)-rank(b)||(b.orderDate||'').localeCompare(a.orderDate||'')||(b.createdAt||'').localeCompare(a.createdAt||''));
+  $('#list').innerHTML=rows.length?rows.map(card).join(''):`<div style="grid-column:1/-1;text-align:center;padding:48px 16px;border:2px dashed var(--line);border-radius:16px"><strong>No orders match this view.</strong><div class="sm muted">Add an order or try another filter.</div></div>`;
+  if(busy)document.querySelectorAll('button').forEach(x=>{x.disabled=true});
+}
+function card(o){
+  const s=status(o),[bg,fg]=COLORS[s],t0=dayStr(0),t1=dayStr(1);
+  const ofd=isOFD(o),tod=!ofd&&arriving(o,t0),tmr=!ofd&&arriving(o,t1);
+  const idx=Math.max(STAGES.indexOf(s),o.inTransit?2:-1,o.deliveryEta?3:-1,o.outForDelivery?4:-1);
+  const big=ofd?`<div class="big b-ofd">🚚 OUT FOR DELIVERY<small>${o.deliveryEta?'Expected '+fmt(o.deliveryEta):'On its way to you now'}</small></div>`:tod?`<div class="big b-today">📦 ARRIVING TODAY<small>ETA: ${fmt(o.deliveryEta)}</small></div>`:tmr?`<div class="big b-tmrw">⏰ ARRIVING TOMORROW<small>ETA: ${fmt(o.deliveryEta)}</small></div>`:'';
+  const items=itemsOf(o),tl=safeUrl(o.trackingLink),ol=safeUrl(o.orderLink);
+  return`<article class="card${ofd?' ofd':tod?' today':tmr?' tmrw':''}">
+  ${big}
+  <div class="row between" style="align-items:flex-start;flex-wrap:nowrap"><div style="min-width:0"><div class="xs muted" style="font-weight:700">${fmt(o.orderDate)}</div>
+    <div class="row" style="margin-top:6px"><h2 style="margin:0;font-size:18px;overflow-wrap:anywhere">${esc(o.orderNumber)||'-'}</h2>${o.orderNumber?`<button class="btn" data-act="copy" data-id="${esc(o.id)}" style="padding:3px 9px;font-size:11px">Copy</button>`:''}</div></div>
+    <span class="pill" style="background:${bg};color:${fg}">${s}</span></div>
+  <div><div class="xs muted" style="font-weight:700;margin-bottom:6px">${items.length} item${items.length===1?'':'s'}</div><div class="row">${items.map(i=>`<span class="tag">${esc(i)}</span>`).join('')||'<span class="xs muted">No items listed</span>'}</div></div>
+  <ol class="steps" style="list-style:none;margin:0;padding:0">${STAGES.map((x,i)=>`<li><i class="${i<=idx?'on':''}"></i><p class="${i<=idx?'on':''}">${x}</p></li>`).join('')}</ol>
+  ${s==='ETA Available'?`<div class="eta">Delivery ETA: ${fmt(o.deliveryEta)}</div>`:`<div class="sm">Delivery ETA: <strong>${fmt(o.deliveryEta)}</strong></div>`}
+  <div class="sm">${o.claimed?'<strong style="color:#15803D">Claimed</strong>':'<span class="muted">Not claimed</span>'}</div>
+  <div class="foot row">${tl?`<a class="btn pri" href="${esc(tl)}" target="_blank" rel="noopener" style="text-decoration:none">Track package</a>`:`<button class="btn" data-act="edit" data-id="${esc(o.id)}" style="border-style:dashed;color:var(--primary)">+ Add tracking link</button>`}${ol?`<a class="btn" href="${esc(ol)}" target="_blank" rel="noopener" style="text-decoration:none">View order page</a>`:''}
+    <div class="row" style="margin-left:auto"><button class="btn" data-act="edit" data-id="${esc(o.id)}">Edit</button>${o.claimed?`<button class="btn danger" data-act="remove" data-id="${esc(o.id)}">Remove</button>`:`<button class="btn" data-act="claim" data-id="${esc(o.id)}">Mark claimed</button>`}</div></div>
+  ${o.claimed?'':'<div class="xs muted">Claim this order first to enable removal.</div>'}
+  </article>`;
+}
+
+/* ---------- Actions ---------- */
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',3500)}
+async function run(fn,okMsg){try{await fn();if(okMsg)toast(okMsg)}catch(e){toast('Could not save: '+e.message);setSync('err','Could not save: '+e.message)}render()}
+function ask(title,text){return new Promise(res=>{$('#cTitle').textContent=title;$('#cText').textContent=text;const d=$('#confirmDlg');d.returnValue='';$('#cOk').onclick=()=>{d.close('ok')};d.onclose=()=>res(d.returnValue==='ok');d.showModal()})}
+function addItemRow(v){const d=document.createElement('div');d.className='itemrow';d.innerHTML='<input type="text" placeholder="Item name" aria-label="Item name"><button type="button" class="btn" data-act="delItem" aria-label="Remove item">×</button>';d.firstChild.value=v||'';$('#itemRows').appendChild(d);return d.firstChild}
+function openForm(o){
+  editingId=o?o.id:null;const f=$('#orderForm');f.reset();$('#formErr').style.display='none';
+  $('#orderTitle').textContent=o?'Edit order':'Add order';
+  const v=o||{orderDate:dayStr(0)};
+  for(const k of['orderDate','orderNumber','orderLink','trackingLink','deliveryEta'])f.elements[k].value=v[k]||'';
+  for(const k of['inTransit','outForDelivery','delivered','claimed'])f.elements[k].checked=!!v[k];
+  $('#itemRows').innerHTML='';const its=itemsOf(v);(its.length?its:['']).forEach(x=>addItemRow(x));
+  $('#orderDlg').showModal();
+}
+document.addEventListener('click',async e=>{
+  const c=e.target.closest('[data-close]');if(c){c.closest('dialog').close();return}
+  const fl=e.target.closest('[data-filter]');if(fl){filter=fl.dataset.filter;render();return}
+  const b=e.target.closest('[data-act]');if(!b)return;
+  const o=orders.find(x=>x.id===b.dataset.id),a=b.dataset.act;
+  if(a==='add')openForm();
+  else if(a==='edit'&&o)openForm(o);
+  else if(a==='addItem')addItemRow('').focus();
+  else if(a==='delItem'){b.closest('.itemrow').remove();if(!$('#itemRows').children.length)addItemRow('')}
+  else if(a==='dismiss'){dismissed[b.dataset.k]=true;render()}
+  else if(a==='copy'&&o){try{await navigator.clipboard.writeText(o.orderNumber);toast('Order number copied')}catch(x){toast('Copy is not available in this browser')}}
+  else if(a==='claim'&&o){if(await ask('Mark this order as claimed?','This will allow removal.'))run(()=>commit({op:'upsert',order:{...o,claimed:true}}),'Order marked as claimed')}
+  else if(a==='remove'&&o){if(await ask('Remove this order permanently?','This cannot be undone.'))run(()=>commit({op:'delete',id:o.id}),'Order removed')}
+});
+$('#q').addEventListener('input',e=>{query=e.target.value;render()});
+
+$('#itemRows').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addItemRow('').focus()}});
+$('#orderForm').addEventListener('submit',async e=>{
+  e.preventDefault();const f=e.target.elements,err=$('#formErr');
+  const val=k=>f[k].value.trim();
+  const items=[...document.querySelectorAll('#itemRows input')].map(i=>i.value.trim()).filter(Boolean);
+  const bad=k=>val(k)&&!/^https?:\/\//i.test(val(k));
+  const msg=(!val('orderDate')&&!val('orderNumber')&&!items.length)?'Add at least one: an order date, an order number, or an item.':bad('orderLink')?'Order page link must start with http:// or https://.':bad('trackingLink')?'Tracking link must start with http:// or https://.':'';
+  if(msg){err.textContent=msg;err.style.display='block';return}
+  const now=new Date().toISOString(),old=orders.find(x=>x.id===editingId);
+  const rec={id:editingId||uid(),orderDate:val('orderDate'),orderNumber:val('orderNumber'),items,orderLink:val('orderLink'),trackingLink:val('trackingLink'),deliveryEta:val('deliveryEta'),inTransit:f.inTransit.checked,outForDelivery:f.outForDelivery.checked,delivered:f.delivered.checked,claimed:f.claimed.checked,createdAt:old?.createdAt||now,updatedAt:now};
+  rec.status=status(rec);
+  $('#saveBtn').textContent='Saving...';
+  try{await commit({op:'upsert',order:rec});$('#orderDlg').close();toast(editingId?'Order updated':'Order added')}
+  catch(x){err.textContent='Could not save: '+x.message+'. Your details are still here. Try again.';err.style.display='block'}
+  $('#saveBtn').textContent='Save order';render();
+});
+
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&hasApi()&&!busy)refresh()});
+setInterval(()=>{if(document.visibilityState==='visible'&&hasApi()&&!busy&&!$('dialog[open]'))refresh()},120000);
+setInterval(render,60000);
+render();refresh();
+</script>
+</body>
+</html>
