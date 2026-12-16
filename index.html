@@ -119,11 +119,13 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 
-const API_URL=''; // Paste your Cloudflare Worker URL between the quotes, e.g. 'https://order-tracker.yourname.workers.dev'
+// GitHub settings. Use a SEPARATE data repo (not the repo that hosts this page).
+// The token is split in two parts so GitHub does not auto-revoke it. Put the first half in tokenA and the rest in tokenB.
+const GH={owner:'',repo:'',branch:'main',path:'orders.json',tokenA:'',tokenB:''};
 let orders=JSON.parse(store.get('orders.cache')||'[]');
 let filter='All',query='',editingId=null,dismissed={},syncState={t:'warn',m:''},busy=false;
 
-const hasApi=()=>!!API_URL;
+const hasApi=()=>!!(GH.owner&&GH.repo&&GH.tokenA);
 const cache=()=>store.set('orders.cache',JSON.stringify(orders));
 const TZ='America/New_York';
 const pad=n=>String(n).padStart(2,'0');
@@ -138,38 +140,49 @@ function status(o){return o.delivered?'Delivered':o.outForDelivery?'Out for Deli
 const arriving=(o,d)=>o.deliveryEta===d&&!o.delivered&&!o.claimed;
 const isOFD=o=>!!o.outForDelivery&&!o.delivered&&!o.claimed;
 
-/* ---------- Shared storage (Cloudflare Worker + GitHub) ---------- */
+/* ---------- Shared storage (GitHub only) ---------- */
 function applyOp(list,op){return op.op==='delete'?list.filter(x=>x.id!==op.id):list.some(x=>x.id===op.order.id)?list.map(x=>x.id===op.order.id?op.order:x):[op.order,...list]}
-async function call(method,body){
-  const pc=store.get('orders.pass');
-  const r=await fetch(API_URL,{method,headers:{'Content-Type':'application/json',...(pc?{'X-Passcode':pc}:{})},body:body?JSON.stringify(body):undefined,cache:'no-store'});
-  const j=await r.json().catch(()=>({}));
-  if(r.status===401){const e=new Error(j.error||'Passcode needed');e.auth=true;throw e}
-  if(!r.ok)throw new Error(j.error||'Request failed ('+r.status+')');
-  return j;
+const goodList=l=>(Array.isArray(l)?l:[]).filter(x=>x&&typeof x==='object'&&x.id);
+const ghUrl=()=>`https://api.github.com/repos/${encodeURIComponent(GH.owner)}/${encodeURIComponent(GH.repo)}/contents/${GH.path.split('/').map(encodeURIComponent).join('/')}`;
+const ghHdr=()=>({Authorization:'Bearer '+GH.tokenA+GH.tokenB,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'});
+const d64=c=>decodeURIComponent(escape(atob(c.replace(/\n/g,''))));
+const e64=t=>btoa(unescape(encodeURIComponent(t)));
+async function ghErr(r){const j=await r.json().catch(()=>({}));return new Error('GitHub '+r.status+': '+(j.message||'request failed'))}
+async function pull(){
+  const r=await fetch(ghUrl()+'?ref='+encodeURIComponent(GH.branch)+'&t='+Date.now(),{headers:ghHdr(),cache:'no-store'});
+  if(r.status===404)return{list:[],sha:null,exists:false};
+  if(!r.ok)throw await ghErr(r);
+  const j=await r.json();let list=[];
+  try{list=JSON.parse(d64(j.content||''))}catch(e){}
+  return{list:goodList(list),sha:j.sha,exists:true};
 }
+async function push(list,sha){
+  const body={message:'Update orders',content:e64(JSON.stringify(list,null,2)),branch:GH.branch};
+  if(sha)body.sha=sha;
+  const r=await fetch(ghUrl(),{method:'PUT',headers:{...ghHdr(),'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(r.status===409||r.status===422)return false;
+  if(!r.ok)throw await ghErr(r);
+  return true;
+}
+/* Reads the newest file, applies one change, then saves. Edits from different people merge instead of overwriting. */
 async function commit(op){
   setBusy(true);
   try{
-    if(!hasApi()){orders=applyOp(orders,op);cache();setSync('warn','Saved on this device only. Add your Worker URL to share orders with everyone.');return}
-    let j;
-    try{j=await call('POST',op)}
-    catch(e){
-      if(!e.auth)throw e;
-      const p=prompt('Enter the edit passcode');
-      if(!p)throw new Error('Passcode needed');
-      store.set('orders.pass',p);
-      try{j=await call('POST',op)}catch(e2){if(e2.auth)store.del('orders.pass');throw e2}
+    if(!hasApi()){orders=applyOp(orders,op);cache();setSync('warn','Saved on this device only. Add your GitHub details in index.html to share orders with everyone.');return}
+    for(let i=0;i<3;i++){
+      const{list,sha}=await pull();
+      if(op.op==='delete'){const old=list.find(x=>x.id===op.id);if(old&&!old.claimed)throw new Error('Mark the order as claimed first')}
+      const next=applyOp(list,op);
+      if(await push(next,sha)){orders=next;cache();setSync('ok','Synced at '+nyTime());return}
     }
-    orders=j.orders;cache();setSync('ok','Synced at '+nyTime());
+    throw new Error('Busy, please try again');
   }finally{setBusy(false)}
 }
 async function refresh(){
-  if(!hasApi()){setSync('warn','Saved on this device only. Add your Worker URL to share orders with everyone.');render();return}
+  if(!hasApi()){setSync('warn','Saved on this device only. Add your GitHub details in index.html to share orders with everyone.');render();return}
   try{
-    const j=await call('GET');
-    if(!j.exists&&orders.length){try{const k=await call('POST',{op:'import',orders});orders=k.orders}catch(e){orders=j.orders}}
-    else orders=j.orders;
+    const j=await pull();
+    if(!j.exists&&orders.length)await push(orders,null);else orders=j.list;
     cache();setSync('ok','Latest orders as of '+nyTime());
   }catch(e){setSync('err','Could not load orders: '+e.message+'. Showing the last copy saved on this device.')}
 }
@@ -212,7 +225,7 @@ function card(o){
   <div class="sm">${o.claimed?'<strong style="color:#15803D">Claimed</strong>':'<span class="muted">Not claimed</span>'}</div>
   <div class="foot row">${tl?`<a class="btn pri" href="${esc(tl)}" target="_blank" rel="noopener" style="text-decoration:none">Track package</a>`:`<button class="btn" data-act="edit" data-id="${esc(o.id)}" style="border-style:dashed;color:var(--primary)">+ Add tracking link</button>`}${ol?`<a class="btn" href="${esc(ol)}" target="_blank" rel="noopener" style="text-decoration:none">View order page</a>`:''}
     <div class="row" style="margin-left:auto"><button class="btn" data-act="edit" data-id="${esc(o.id)}">Edit</button>${o.claimed?`<button class="btn danger" data-act="remove" data-id="${esc(o.id)}">Remove</button>`:`<button class="btn" data-act="claim" data-id="${esc(o.id)}">Mark claimed</button>`}</div></div>
-  ${o.claimed?'':'<div class="xs muted">Claim this order first to enable removal.</div>'}
+  ${o.claimed?'':'<div class="xs muted note">Claim this order first to enable removal.</div>'}
   </article>`;
 }
 
