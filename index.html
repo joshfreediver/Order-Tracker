@@ -281,5 +281,49 @@ setInterval(()=>{if(document.visibilityState==='visible'&&hasApi()&&!busy&&!$('d
 setInterval(render,60000);
 render();refresh();
 </script>
+  <!-- Paste this whole block just above </body> in index.html -->
+<style>
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+*{touch-action:pan-x pan-y}
+html,body{overflow-x:clip;overscroll-behavior-x:none}
+/* iPhones zoom in on fields with text under 16px */
+input,select,textarea{font-size:16px!important}
+</style>
+<script>
+/* Stop pinch zoom (iPhone Safari ignores the viewport setting) */
+['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
+document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
+
+/* Add the "Copy to chat" button to every order card */
+const baseCard=card;
+card=o=>baseCard(o).replace('<div class="row" style="margin-left:auto">',m=>`<button class="btn" data-chat="${esc(o.id)}">Copy to chat</button>`+m);
+
+function chatText(o){
+  const items=itemsOf(o);
+  return[
+    'Date: '+(o.orderDate?fmt(o.orderDate):''),
+    'Order Number: '+(o.orderNumber||''),
+    'Item/s: '+(items.length>1?'\n'+items.map(i=>'- '+i).join('\n'):items[0]||''),
+    'Order page: '+safeUrl(o.orderLink)
+  ].join('\n');
+}
+async function copyText(text){
+  try{await navigator.clipboard.writeText(text);return true}
+  catch(e){
+    /* Backup for in-app browsers */
+    const t=document.createElement('textarea');
+    t.value=text;t.readOnly=true;t.style.cssText='position:fixed;top:0;opacity:0';
+    document.body.appendChild(t);t.select();t.setSelectionRange(0,text.length);
+    let ok=false;try{ok=document.execCommand('copy')}catch(x){}
+    t.remove();return ok;
+  }
+}
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-chat]');if(!b)return;
+  const o=orders.find(x=>x.id===b.dataset.chat);if(!o)return;
+  toast(await copyText(chatText(o))?'Copied. Paste it into your chat app.':'Copy is not available in this browser');
+});
+render();
+</script>
 </body>
 </html>
