@@ -280,23 +280,36 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 setInterval(()=>{if(document.visibilityState==='visible'&&hasApi()&&!busy&&!$('dialog[open]'))refresh()},120000);
 setInterval(render,60000);
 render();refresh();
-</script>
-  <!-- Paste this whole block just above </body> in index.html -->
+<!-- Replace the previous add-on block (just above </body> in index.html) with this whole block -->
 <style>
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 *{touch-action:pan-x pan-y}
 html,body{overflow-x:clip;overscroll-behavior-x:none}
 /* iPhones zoom in on fields with text under 16px */
 input,select,textarea{font-size:16px!important}
+
+/* Sort menu and filter menu button */
+#sortSel{width:auto;flex:none;border-radius:999px;font-weight:700;padding:8px 14px}
+.menuBtn{display:none;align-items:center;gap:8px}
+.menuBtn .bars{display:inline-grid;gap:3px}
+.menuBtn .bars i{display:block;width:16px;height:2px;border-radius:2px;background:currentColor}
+@media(max-width:767px){
+  .menuBtn{display:inline-flex}
+  #chips{display:none;width:100%;flex-direction:column;align-items:stretch;gap:6px;padding:10px;background:#fff;border:1px solid var(--line);border-radius:16px}
+  body.filterMenu #chips{display:flex}
+  #chips .chip{text-align:left;border-radius:12px;padding:11px 14px;font-size:14px}
+}
 </style>
 <script>
 /* Stop pinch zoom (iPhone Safari ignores the viewport setting) */
 ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
 
-/* Add the "Copy to chat" button to every order card */
+/* ---------- Cards: sort keys and the "Copy to chat" button ---------- */
 const baseCard=card;
-card=o=>baseCard(o).replace('<div class="row" style="margin-left:auto">',m=>`<button class="btn" data-chat="${esc(o.id)}">Copy to chat</button>`+m);
+card=o=>baseCard(o)
+  .replace('<article class="card',()=>`<article data-od="${esc(o.orderDate)}" data-ca="${esc(o.createdAt)}" class="card`)
+  .replace('<div class="row" style="margin-left:auto">',m=>`<button class="btn" data-chat="${esc(o.id)}">Copy to chat</button>`+m);
 
 function chatText(o){
   const items=itemsOf(o);
@@ -310,7 +323,6 @@ function chatText(o){
 async function copyText(text){
   try{await navigator.clipboard.writeText(text);return true}
   catch(e){
-    /* Backup for in-app browsers */
     const t=document.createElement('textarea');
     t.value=text;t.readOnly=true;t.style.cssText='position:fixed;top:0;opacity:0';
     document.body.appendChild(t);t.select();t.setSelectionRange(0,text.length);
@@ -323,6 +335,56 @@ document.addEventListener('click',async e=>{
   const o=orders.find(x=>x.id===b.dataset.chat);if(!o)return;
   toast(await copyText(chatText(o))?'Copied. Paste it into your chat app.':'Copy is not available in this browser');
 });
+
+/* ---------- Sort by date ordered (oldest first by default) ---------- */
+let sortMode=store.get('orders.sort')||'oldest';
+if(!['oldest','newest','priority'].includes(sortMode))sortMode='oldest';
+const sortSel=document.createElement('select');
+sortSel.id='sortSel';sortSel.setAttribute('aria-label','Sort orders');
+sortSel.innerHTML='<option value="oldest">Oldest first</option><option value="newest">Newest first</option><option value="priority">Arrival priority</option>';
+sortSel.value=sortMode;
+sortSel.addEventListener('change',()=>{sortMode=sortSel.value;store.set('orders.sort',sortMode);render()});
+
+function applySort(){
+  if(sortMode==='priority')return;
+  const list=$('#list'),dir=sortMode==='oldest'?1:-1;
+  const cards=[...list.querySelectorAll(':scope > article[data-od]')];
+  if(cards.length<2)return;
+  cards.sort((a,b)=>{
+    const x=a.dataset.od,y=b.dataset.od,ca=(a.dataset.ca||'').localeCompare(b.dataset.ca||'');
+    if(!x&&!y)return ca*dir;
+    if(!x)return 1;
+    if(!y)return -1;
+    return(x.localeCompare(y)||ca)*dir;
+  });
+  cards.forEach(c=>list.appendChild(c));
+}
+
+/* ---------- Mobile filter menu (3 lines button) ---------- */
+const menuBtn=document.createElement('button');
+menuBtn.type='button';menuBtn.className='btn menuBtn';
+menuBtn.setAttribute('aria-controls','chips');menuBtn.setAttribute('aria-expanded','false');
+menuBtn.innerHTML='<span class="bars" aria-hidden="true"><i></i><i></i><i></i></span><span id="menuLbl">Filter: All</span>';
+menuBtn.addEventListener('click',()=>{
+  const open=document.body.classList.toggle('filterMenu');
+  menuBtn.setAttribute('aria-expanded',open);
+});
+const chipsBox=$('#chips');
+chipsBox.before(menuBtn,sortSel);
+document.addEventListener('click',e=>{
+  if(e.target.closest('[data-filter]')){document.body.classList.remove('filterMenu');menuBtn.setAttribute('aria-expanded','false')}
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){document.body.classList.remove('filterMenu');menuBtn.setAttribute('aria-expanded','false')}
+});
+
+/* ---------- Hook into the page's render ---------- */
+const baseRender=render;
+render=function(){
+  baseRender();
+  applySort();
+  const l=document.getElementById('menuLbl');if(l)l.textContent='Filter: '+filter;
+};
 render();
 </script>
 </body>
